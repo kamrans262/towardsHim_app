@@ -35,6 +35,15 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final email = AuthRepository.instance.pendingGoogleEmail;
+    if (email != null && email.isNotEmpty) {
+      _emailController.text = email;
+    }
+  }
+
   Future<void> _login() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -67,6 +76,12 @@ class _LoginScreenState extends State<LoginScreen> {
         await AuthRepository.instance.signInWithApple();
       }
       if (mounted) widget.onLogin?.call();
+    } on GoogleAccountLinkRequired catch (error) {
+      if (mounted) {
+        final email = AuthRepository.instance.pendingGoogleEmail;
+        if (email != null) _emailController.text = email;
+        _notice(error.message);
+      }
     } catch (error) {
       if (mounted) _notice(error.toString());
     } finally {

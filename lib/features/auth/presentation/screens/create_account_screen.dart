@@ -62,6 +62,15 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
       }
+    } on GoogleAccountLinkRequired catch (_) {
+      if (mounted) {
+        // Link an existing account via its approved Login and OTP screens.
+        if (widget.onLogin != null) {
+          widget.onLogin!();
+        } else {
+          Navigator.of(context).pushNamed('/login');
+        }
+      }
     } catch (error) {
       if (mounted) _notice(error.toString());
     } finally {

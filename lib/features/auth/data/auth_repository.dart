@@ -39,11 +39,20 @@ class LoginOtpChallenge {
 
 /// A shared authentication gateway; no networking or token handling in widgets.
 class AuthFailure implements Exception {
-  const AuthFailure(this.message);
+  const AuthFailure(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
+}
+
+/// The Google account is valid, but its email already belongs to a
+/// password-registered member who must explicitly authenticate before linking.
+class GoogleAccountLinkRequired extends AuthFailure {
+  const GoogleAccountLinkRequired()
+      : super('This email already has an account. Sign in with your password '
+            'and verify your email code once to connect Google Sign-In.');
 }
 
 class AuthRepository {
@@ -71,6 +80,18 @@ class AuthRepository {
   String? _token;
   Map<String, dynamic>? _user;
   bool _googleInitialized = false;
+  String? _pendingGoogleIdentityToken;
+  String? _pendingGoogleEmail;
+  String? _lastGoogleEmail;
+  String? _googleLinkNotice;
+
+  String? get pendingGoogleEmail => _pendingGoogleEmail;
+
+  String? takeGoogleLinkNotice() {
+    final notice = _googleLinkNotice;
+    _googleLinkNotice = null;
+    return notice;
+  }
 
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   Map<String, dynamic>? get user => _user == null ? null : Map.unmodifiable(_user!);
@@ -148,7 +169,7 @@ class AuthRepository {
             message = first.first.toString();
           }
         }
-        throw AuthFailure(message);
+        throw AuthFailure(message, statusCode: response.statusCode);
       }
       return payload;
     } on AuthFailure {
@@ -221,6 +242,34 @@ class AuthRepository {
       'code': code.trim(),
     });
     await _storeLogin(result);
+    await _linkGoogleAfterVerifiedLogin();
+  }
+
+  Future<void> _linkGoogleAfterVerifiedLogin() async {
+    final identityToken = _pendingGoogleIdentityToken;
+    if (identityToken == null) return;
+
+    // Pending credentials are never persisted and can only be used when
+    // the password + OTP session belongs to the same email.
+    final signedInEmail = _user?['email']?.toString().toLowerCase().trim();
+    final pendingEmail = _pendingGoogleEmail?.toLowerCase().trim();
+    _pendingGoogleIdentityToken = null;
+    _pendingGoogleEmail = null;
+    if (signedInEmail == null || signedInEmail != pendingEmail) return;
+
+    try {
+      await _request(
+        'POST',
+        'auth/social/link-google',
+        authorized: true,
+        body: {'identity_token': identityToken},
+      );
+    } catch (_) {
+      // The password+OTP session succeeded. Never strand the member on the
+      // OTP screen if a future endpoint is unavailable or Google expires.
+      _googleLinkNotice =
+          'Signed in successfully, but Google could not be connected yet.';
+    }
   }
 
   Future<int> resendLoginOtp({required String challenge}) async {
@@ -243,6 +292,7 @@ class AuthRepository {
       throw const AuthFailure('Google sign-in is not supported on this device.');
     }
     final account = await signIn.authenticate();
+    _lastGoogleEmail = account.email;
     final identityToken = account.authentication.idToken;
     if (identityToken == null) {
       throw const AuthFailure('Google identity token unavailable. Check provider setup.');
@@ -252,12 +302,23 @@ class AuthRepository {
 
   Future<void> signInWithGoogle() async {
     final identityToken = await _googleIdentityToken();
-    final response = await _request(
-      'POST',
-      'auth/google',
-      body: {'identity_token': identityToken},
-    );
-    await _storeLogin(response);
+    try {
+      final response = await _request(
+        'POST',
+        'auth/google',
+        body: {'identity_token': identityToken},
+      );
+      _pendingGoogleIdentityToken = null;
+      _pendingGoogleEmail = null;
+      await _storeLogin(response);
+    } on AuthFailure catch (error) {
+      if (error.statusCode == 409) {
+        _pendingGoogleIdentityToken = identityToken;
+        _pendingGoogleEmail = _lastGoogleEmail;
+        throw const GoogleAccountLinkRequired();
+      }
+      rethrow;
+    }
   }
 
   Future<String> _appleIdentityToken() async {
@@ -397,6 +458,10 @@ class AuthRepository {
   Future<void> _clearLocal() async {
     _token = null;
     _user = null;
+    _pendingGoogleIdentityToken = null;
+    _pendingGoogleEmail = null;
+    _lastGoogleEmail = null;
+    _googleLinkNotice = null;
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _userKey);
   }

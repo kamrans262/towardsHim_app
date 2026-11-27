@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towards_him_app/core/navigation/app_router.dart';
@@ -16,6 +17,17 @@ import 'package:towards_him_app/features/auth/presentation/screens/login_screen.
 import 'package:towards_him_app/features/onboarding/presentation/screens/welcome_screen.dart';
 
 void main() {
+  testWidgets('Apple social button appears on iOS only',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsOneWidget);
+    expect(find.byType(AppSocialAuthButton), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Login matches Figma headings, fields and shared widgets',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
@@ -24,7 +36,9 @@ void main() {
     expect(find.byType(AppAuthHeader), findsOneWidget);
     expect(find.byType(AppBackButton), findsOneWidget);
     expect(find.byType(AppOrDivider), findsOneWidget);
-    expect(find.byType(AppSocialAuthButton), findsNWidgets(2));
+    expect(find.byType(AppSocialAuthButton), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsNothing);
 
     final fields = tester.widgetList<AppTextField>(find.byType(AppTextField))
         .toList();

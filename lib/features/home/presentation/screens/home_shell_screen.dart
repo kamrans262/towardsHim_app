@@ -74,6 +74,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _shellListeners = Listenable.merge([_navigation, _profile]);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.guestMode) return;
+      final googleLinkNotice = AuthRepository.instance.takeGoogleLinkNotice();
+      if (googleLinkNotice != null) _showNotice(googleLinkNotice);
       unawaited(PushRegistrationService.instance.start(
         onMessage: () => unawaited(_notifications.load()),
         onOpenAudio: (id) => unawaited(_openPushedAudio(id)),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
@@ -27,12 +28,14 @@ class AppAuthSocialSection extends StatelessWidget {
           iconAsset: 'assets/icons/google.svg',
           onPressed: onGooglePressed,
         ),
-        const SizedBox(height: AppSpacing.socialButtonsGap),
-        AppSocialAuthButton(
-          label: 'Continue with Apple',
-          iconAsset: 'assets/icons/mdi_apple.svg',
-          onPressed: onApplePressed,
-        ),
+        if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          const SizedBox(height: AppSpacing.socialButtonsGap),
+          AppSocialAuthButton(
+            label: 'Continue with Apple',
+            iconAsset: 'assets/icons/mdi_apple.svg',
+            onPressed: onApplePressed,
+          ),
+        ],
       ],
     );
   }
