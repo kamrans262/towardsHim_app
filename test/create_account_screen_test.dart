@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towards_him_app/core/navigation/app_router.dart';
@@ -14,6 +15,17 @@ import 'package:towards_him_app/features/auth/presentation/screens/login_screen.
 import 'package:towards_him_app/features/onboarding/presentation/screens/welcome_screen.dart';
 
 void main() {
+  testWidgets('Create Account retains Apple sign-in on iOS only',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(const MaterialApp(home: CreateAccountScreen()));
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsOneWidget);
+    expect(find.byType(AppSocialAuthButton), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Create Account fields, icons and action styles match Figma',
       (tester) async {
     await tester.pumpWidget(
@@ -39,7 +51,8 @@ void main() {
     expect(fields[3].obscureText, isTrue);
     expect(find.byType(AppBackButton), findsOneWidget);
     expect(find.byType(AppOrDivider), findsOneWidget);
-    expect(find.byType(AppSocialAuthButton), findsNWidgets(2));
+    expect(find.byType(AppSocialAuthButton), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsNothing);
     expect(find.byType(AppButton), findsOneWidget);
     expect(AppTypography.inputPlaceholder.fontFamily, 'DMSans');
     expect(AppTypography.inputPlaceholder.fontSize, 14);
